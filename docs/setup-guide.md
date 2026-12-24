@@ -100,7 +100,11 @@ The **Redirect URI** is displayed below these fields — it is auto-generated an
 
 ### 2.3 Authentication Section
 
-- **Allow local login**: Keep this checked during initial setup and testing so you can still log in with your WordPress username/password if something goes wrong. You can uncheck it later to force all logins through Microsoft.
+- **Force SSO**: Redirects every visit to `wp-login.php` straight to Microsoft. Logging out, password-protected posts and SSO error messages are not redirected. Test SSO with this option off first.
+- **Allow local login**: Checked by default. Keep it checked during initial setup and testing so you can still log in with your WordPress username/password if something goes wrong. With Force SSO on, the local form is reached at `wp-login.php?local=1`. You can uncheck it later to force all logins through Microsoft.
+- **Single Logout**: When checked, users who signed in with Microsoft are also signed out of Microsoft Entra when they log out of WordPress. To return users to your site afterwards, add your site's home URL with `?loggedout=true` (for example `https://yoursite.com/?loggedout=true`) to the app registration's **Redirect URIs**. Leave it unchecked if a WordPress logout should not end the Microsoft session.
+
+After signing in, users return to the page they were trying to open. When there is none, they are sent to the dashboard; use the `sfme_login_redirect` filter to choose another destination.
 
 ### 2.4 User Provisioning
 
@@ -201,11 +205,11 @@ The **Redirect URI** is displayed below these fields — it is auto-generated an
 
 **Symptom**: The plugin blocks login attempts after several failures.
 
-**Cause**: The default rate limit is 5 attempts per 15-minute window per IP address.
+**Cause**: The default rate limit is 5 failed attempts per 15-minute window per IP address. Successful logins and cancelled logins do not count. If the site is behind a reverse proxy or CDN, every visitor may share the proxy's IP address; see "Rate limiting" in Part 4.
 
-**Fix (for admins)**: Clear the rate-limit transients. In WP-CLI:
+**Fix (for admins)**: Clear the transients. In WP-CLI:
 ```bash
-wp transient delete --search="messo_rate_"
+wp transient delete --all
 ```
 Or wait 15 minutes for the window to expire automatically.
 
@@ -235,12 +239,19 @@ The OIDC flow uses RFC 7636 PKCE with the S256 challenge method. This prevents a
 
 ### Rate limiting
 
-The plugin applies IP-based rate limiting to the SSO callback endpoint: 5 attempts per 15-minute window by default. These defaults can be adjusted with WordPress filters:
+The plugin applies IP-based rate limiting to the SSO callback endpoint: 5 failed attempts per 15-minute window by default. Only failed callbacks count. Starting a login has a separate, larger budget (30 per window by default). These defaults can be changed in the Rate Limiting settings section or with WordPress filters:
 
 ```php
 // In your theme's functions.php or a custom plugin:
-add_filter( 'microsoft_entra_sso_rate_limit_attempts', fn() => 10 );
-add_filter( 'microsoft_entra_sso_rate_limit_window', fn() => 1800 ); // 30 minutes.
+add_filter( 'sfme_rate_limit_attempts', fn() => 10 );
+add_filter( 'sfme_rate_limit_window', fn() => 1800 ); // 30 minutes.
+add_filter( 'sfme_rate_limit_initiations', fn() => 60 );
+```
+
+The client address is read from `REMOTE_ADDR`. Behind a trusted reverse proxy or CDN, restore the real visitor address at the web server, or supply it with the `sfme_client_ip` filter. Only use a header that your own proxy sets:
+
+```php
+add_filter( 'sfme_client_ip', fn( $ip ) => $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $ip );
 ```
 
 ### HTTPS requirement

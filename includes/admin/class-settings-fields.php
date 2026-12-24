@@ -79,10 +79,17 @@ class Settings_Fields {
 				'description' => __( 'Redirect all login attempts directly to Microsoft. Disables the standard WordPress login form.', 'sso-for-microsoft-entra' ),
 			),
 			array(
-				'id'          => 'sfme_allow_local_login',
+				'id'          => \SFME\Plugin::OPTION_ALLOW_LOCAL_LOGIN,
 				'label'       => __( 'Allow Local Login', 'sso-for-microsoft-entra' ),
 				'type'        => 'checkbox',
+				'default'     => '1',
 				'description' => __( 'When Force SSO is enabled, still allow users with the administrator role to log in locally via wp-login.php.', 'sso-for-microsoft-entra' ),
+			),
+			array(
+				'id'          => \SFME\Plugin::OPTION_SINGLE_LOGOUT,
+				'label'       => __( 'Single Logout', 'sso-for-microsoft-entra' ),
+				'type'        => 'checkbox',
+				'description' => __( 'When a user who signed in with Microsoft logs out of WordPress, also sign them out of Microsoft Entra.', 'sso-for-microsoft-entra' ),
 			),
 		);
 	}

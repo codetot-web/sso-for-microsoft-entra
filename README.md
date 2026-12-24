@@ -70,13 +70,19 @@ Click the **Help** button (top-right) on the settings page for step-by-step guid
 - **Azure Setup** — Full app registration walkthrough
 - **Troubleshooting** — Common errors and fixes
 
+## Documentation
+
+- [Setup guide](docs/setup-guide.md) — app registration, settings, troubleshooting
+- [Architecture](docs/architecture.md) — components, login flow, stored data, upgrades, release
+- [Hooks](docs/hooks.md) — filters, actions and error codes
+
 ## Security
 
 - PKCE (Proof Key for Code Exchange) prevents authorization code interception
 - OAuth state parameter prevents CSRF attacks
 - ID token nonce prevents token replay
-- `administrator` role is blocked as the SSO default role
-- Default role for new SSO users is `subscriber`
+- New SSO users are always created with the `subscriber` role
+- Failed logins are rate limited per IP address
 - Client secret encrypted at rest using libsodium or AES-256-GCM
 
 ## Development

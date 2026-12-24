@@ -30,8 +30,8 @@
 		</properties>
 	</rule>
 
-	<!-- PHP version compatibility: target PHP 7.4 and above. -->
-	<config name="testVersion" value="8.1-"/>
+	<!-- PHP version compatibility: target PHP 8.0 and above (matches "Requires PHP"). -->
+	<config name="testVersion" value="8.0-"/>
 	<rule ref="PHPCompatibilityWP"/>
 
 	<!-- Ensure all files use Unix line endings. -->

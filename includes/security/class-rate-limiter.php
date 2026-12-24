@@ -46,11 +46,13 @@ class Rate_Limiter {
 	 *   - The current window has already expired (counter resets implicitly), OR
 	 *   - The attempt count is below the configured maximum.
 	 *
-	 * @param string $identifier Typically the client IP address.
+	 * @param string   $identifier   Typically the client IP address.
+	 * @param int|null $max_attempts Optional limit that replaces the configured
+	 *                               maximum for this check only.
 	 *
 	 * @return bool True if the request is allowed, false if the limit is exceeded.
 	 */
-	public static function check( string $identifier ): bool {
+	public static function check( string $identifier, ?int $max_attempts = null ): bool {
 		$data = self::get_data( $identifier );
 
 		// No data stored yet – first attempt, always allow.
@@ -58,7 +60,7 @@ class Rate_Limiter {
 			return true;
 		}
 
-		$max_attempts = self::get_max_attempts();
+		$max_attempts = null === $max_attempts ? self::get_max_attempts() : max( 1, $max_attempts );
 		$window       = self::get_window();
 
 		// If the window has expired the counter is stale; treat as allowed.
@@ -145,6 +147,51 @@ class Rate_Limiter {
 		}
 
 		return max( 0, (int) ( $window - $elapsed ) );
+	}
+
+	/**
+	 * Return the limit applied to login initiations (clicks on the SSO button).
+	 *
+	 * Starting a login is not a failed attempt, so it gets its own, much larger
+	 * budget. The budget only exists to stop a single client from flooding the
+	 * site with state transients and redirects to Microsoft.
+	 *
+	 * @return int Maximum login initiations per window.
+	 */
+	public static function get_max_initiations(): int {
+		/**
+		 * Filters how many SSO logins one client may start within a window.
+		 *
+		 * @param int $initiations Default: six times the failure limit, at least 30.
+		 */
+		$initiations = (int) apply_filters( 'sfme_rate_limit_initiations', max( 30, self::get_max_attempts() * 6 ) );
+
+		return max( 1, $initiations );
+	}
+
+	/**
+	 * Return the client IP address used as the rate-limit identifier.
+	 *
+	 * REMOTE_ADDR is used by default because proxy headers can be spoofed.
+	 * Sites behind a trusted reverse proxy or CDN, where REMOTE_ADDR is the
+	 * proxy address shared by every visitor, can supply the real address
+	 * through the `sfme_client_ip` filter.
+	 *
+	 * @return string IP address, or an empty string when unavailable.
+	 */
+	public static function get_client_ip(): string {
+		$ip = isset( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
+			: '';
+
+		/**
+		 * Filters the client IP address used for rate limiting and error logs.
+		 *
+		 * Only return an address taken from a header that your own proxy sets.
+		 *
+		 * @param string $ip Address from REMOTE_ADDR.
+		 */
+		return (string) apply_filters( 'sfme_client_ip', $ip );
 	}
 
 	// -------------------------------------------------------------------------

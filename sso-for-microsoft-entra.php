@@ -3,7 +3,7 @@
  * Plugin Name:       SSO for Microsoft Entra
  * Plugin URI:        https://github.com/codetot-web/sso-for-microsoft-entra
  * Description:       Single Sign-On authentication for WordPress using Microsoft Entra ID (Azure AD) via OpenID Connect with PKCE.
- * Version:           2.7.1
+ * Version:           2.8.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            Khoi Pro, CODE TOT
@@ -23,17 +23,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @var string
  */
-define( 'SFME_VERSION', '2.7.1' );
-
-/**
- * Database schema version.
- *
- * Increment when adding a new migration step in SFME\Upgrader so that
- * the upgrade routine runs automatically on the next admin page load.
- *
- * @var int
- */
-define( 'SFME_DB_VERSION', 1 );
+define( 'SFME_VERSION', '2.8.0' );
 
 /**
  * Absolute path to the main plugin file.

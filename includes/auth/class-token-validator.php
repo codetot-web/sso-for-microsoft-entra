@@ -318,12 +318,6 @@ class Token_Validator {
 			// Verify: openssl_verify returns 1 on success, 0 on failure, -1 on error.
 			$result = openssl_verify( $signing_input, $signature, $public_key, OPENSSL_ALGO_SHA256 );
 
-			// Free the key resource explicitly (pre-PHP 8.0 compatibility).
-			if ( PHP_VERSION_ID < 80000 && is_resource( $public_key ) ) {
-				// phpcs:ignore Generic.PHP.DeprecatedFunctions.Deprecated -- Required for PHP 7.4 compatibility; deprecated in PHP 8.0
-				openssl_free_key( $public_key );
-			}
-
 			if ( 1 === $result ) {
 				return true;
 			}

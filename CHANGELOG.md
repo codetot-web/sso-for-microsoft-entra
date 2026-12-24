@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.8.0 (2026-12-25)
+
+### Added
+
+- **Single Logout** setting — users who signed in with Microsoft are also signed out of Microsoft Entra when they log out of WordPress (#40).
+- `sfme_login_redirect` filter to choose where users land after an SSO login (#38).
+- `sfme_client_ip` filter so sites behind a trusted reverse proxy or CDN can supply the real visitor address for rate limiting and the error log (#36).
+- `sfme_rate_limit_initiations` filter for the number of logins one client may start per window (#36).
+- Developer documentation: `docs/architecture.md` and `docs/hooks.md`.
+- `.distignore` so tests, development docs and tooling files are left out of the WordPress.org release (#41).
+
+### Fixed
+
+- **Force SSO** now works. The redirect was never hooked, so the setting had no effect. Logging out, password-protected posts, privacy confirmations and SSO error pages are not redirected (#35).
+- Rate limiter no longer locks out legitimate users. Only failed callbacks count towards the limit, each once; starting a login is counted separately with a larger budget (#36).
+- Error log entries older than 30 days are purged again. The cutoff was calculated from a date string and never matched, and raised a PHP warning on every log write (#37).
+- `redirect_to` is kept through the Microsoft redirect, so users return to the page they were trying to open instead of always landing in wp-admin (#38).
+- Errors returned by Microsoft to the callback (for example `access_denied` when the user cancels) are logged and shown as `idp_error_*` again. WordPress removes the `error` parameter from `$_GET` on rewritten URLs, so every such error was reported as missing callback parameters.
+- SSO logins now fire the core `wp_login` action, so audit logs, session managers and other plugins see them (#39).
+- Database upgrades run on any request, not only in wp-admin, so the error log table exists after a background update (#41).
+- Removed `$wpdb->prepare()` calls without placeholders in the error logger (#37).
+
+### Changed
+
+- **Allow Local Login** is now enabled by default, so a site that has never saved the setting keeps the WordPress login form available under Force SSO. A value already saved in the settings is kept, except that sites with Force SSO ticked get Allow Local Login switched on once during the upgrade, because Force SSO takes effect for the first time in this version.
+- Removed the unused `SFME_DB_VERSION` constant and the PHP 7 branch in the token validator; PHPCS compatibility target now matches the required PHP 8.0 (#41).
+- README and setup guide no longer mention the removed default-role option and use the current `sfme_` filter names (#41).
+
+## 2.7.1 (2026-08-04)
+
+### Fixed
+
+- Fatal error on environments without Composer. The incomplete `vendor/` directory was removed from the repo; the plugin has no runtime Composer dependencies and relies on its built-in autoloader.
+
 ## 2.7.0 (2026-07-29)
 
 ### Added

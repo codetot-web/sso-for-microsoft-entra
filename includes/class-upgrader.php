@@ -3,7 +3,7 @@
  * Database upgrade routines for the Microsoft Entra SSO plugin.
  *
  * Uses a versioned option (sfme_db_version) to track which upgrades have
- * been applied. On every admin page load the upgrader compares the stored
+ * been applied. On every request the upgrader compares the stored
  * version against the plugin's current DB version constant and runs any
  * pending migrations.
  *
@@ -23,11 +23,11 @@ class Upgrader {
 	 * Current database version.
 	 *
 	 * Increment this constant when adding a new migration step so that
-	 * the upgrader runs the new step on the next admin page load.
+	 * the upgrader runs the new step on the next request.
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 2;
+	const DB_VERSION = 3;
 
 	/**
 	 * Option name that stores the current database version.
@@ -37,12 +37,15 @@ class Upgrader {
 	const DB_VERSION_OPTION = 'sfme_db_version';
 
 	/**
-	 * Register the upgrade check on admin_init.
+	 * Register the upgrade check on init.
+	 *
+	 * The check is a single autoloaded option read, so it is cheap enough to
+	 * run on every request.
 	 *
 	 * @return void
 	 */
 	public static function init(): void {
-		add_action( 'admin_init', array( __CLASS__, 'maybe_upgrade' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 5 );
 	}
 
 	/**
@@ -75,6 +78,7 @@ class Upgrader {
 		$upgrades = array(
 			1 => array( __CLASS__, 'upgrade_v1' ),
 			2 => array( __CLASS__, 'upgrade_v2' ),
+			3 => array( __CLASS__, 'upgrade_v3' ),
 		);
 
 		foreach ( $upgrades as $version => $callback ) {
@@ -126,5 +130,25 @@ class Upgrader {
 	 */
 	private static function upgrade_v2(): void {
 		\SFME\Logging\Error_Logger::install_table();
+	}
+
+	/**
+	 * Upgrade step 3 — Keep local login available where Force SSO is on.
+	 *
+	 * Force SSO had no effect before this version, so a site could have it
+	 * ticked with Allow Local Login off without ever being locked out. Now
+	 * that Force SSO works, that combination would block every WordPress
+	 * password login the moment the plugin is updated. Turn Allow Local Login
+	 * on once for those sites; administrators can switch it off again after
+	 * confirming that SSO works.
+	 *
+	 * @return void
+	 */
+	private static function upgrade_v3(): void {
+		if ( ! (bool) get_option( Plugin::OPTION_AUTO_REDIRECT, false ) ) {
+			return;
+		}
+
+		update_option( Plugin::OPTION_ALLOW_LOCAL_LOGIN, 1 );
 	}
 }

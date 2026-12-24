@@ -2,9 +2,9 @@
 Contributors: khoipro, codetot
 Tags: sso, microsoft, entra, azure, single-sign-on
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 2.7.1
+Stable tag: 2.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,18 @@ Yes. Encrypted using libsodium (XSalsa20-Poly1305) or AES-256-GCM with a key der
 2. **Login page** — Microsoft sign-in button on the WordPress login form.
 
 == Changelog ==
+
+= 2.8.0 =
+* **Fixed:** Force SSO now works. The redirect was never hooked, so the setting had no effect. Logging out, password-protected posts and SSO error pages are not redirected.
+* **Fixed:** Rate limiter no longer locks out legitimate users. Only failed callbacks count towards the limit; starting a login is counted separately with a larger budget.
+* **Fixed:** Errors returned by Microsoft (for example when the user cancels) are logged and shown with their real code instead of "missing callback parameters".
+* **Fixed:** Users return to the page they were trying to open after signing in, instead of always landing in wp-admin.
+* **Fixed:** SSO logins now fire the core `wp_login` action, so audit logs and session managers see them.
+* **Fixed:** Error log entries older than 30 days are purged again, and the PHP warning raised on each log write is gone.
+* **Fixed:** Database upgrades run on any request, so the error log table exists after a background update.
+* **Added:** Single Logout setting — also sign users out of Microsoft Entra when they log out of WordPress.
+* **Added:** Filters `sfme_login_redirect`, `sfme_client_ip` (for sites behind a reverse proxy or CDN) and `sfme_rate_limit_initiations`.
+* **Changed:** Allow Local Login is enabled by default. Sites with Force SSO ticked get it switched on once during the upgrade.
 
 = 2.7.1 =
 * **Fixed:** Fatal error on environments without Composer. The incomplete `vendor/` directory (only autoloader files, missing package files) was removed from the repo. The plugin has no runtime Composer dependencies and now relies on its built-in PSR-4 autoloader, so it works without `composer install`.
@@ -191,6 +203,9 @@ Yes. Encrypted using libsodium (XSalsa20-Poly1305) or AES-256-GCM with a key der
 * OpenID Connect with PKCE, SAML 2.0, user provisioning, role mapping, rate limiting.
 
 == Upgrade Notices ==
+
+= 2.8.0 =
+Force SSO takes effect for the first time. If it is ticked, wp-login.php will redirect to Microsoft after updating. Allow Local Login is switched on once for those sites; the local form stays available at wp-login.php?local=1.
 
 = 2.6.0 =
 No manual action required. Legacy `microsoft_entra_sso_*` options are migrated automatically to `sfme_*` on the next admin page load.
