@@ -241,4 +241,51 @@ class Test_Rate_Limiter extends TestCase {
 
 		$this->assertFalse( Rate_Limiter::check( $id ), '5 attempts: should now be blocked.' );
 	}
+
+	// -------------------------------------------------------------------------
+	// Per-check limit, login initiations and client IP
+	// -------------------------------------------------------------------------
+
+	/**
+	 * check() must honour a limit passed for a single call.
+	 */
+	public function test_check_uses_limit_override(): void {
+		$id = $this->unique_id();
+
+		for ( $i = 0; $i < 5; $i++ ) {
+			Rate_Limiter::record( $id );
+		}
+
+		$this->assertFalse( Rate_Limiter::check( $id ), 'Default limit of 5 must block.' );
+		$this->assertTrue( Rate_Limiter::check( $id, 30 ), 'A higher per-call limit must allow.' );
+		$this->assertFalse( Rate_Limiter::check( $id, 5 ), 'An equal per-call limit must block.' );
+	}
+
+	/**
+	 * Login initiations get a larger budget than failed attempts.
+	 */
+	public function test_max_initiations_defaults_to_at_least_thirty(): void {
+		$this->assertSame( 30, Rate_Limiter::get_max_initiations() );
+	}
+
+	/**
+	 * get_client_ip() returns REMOTE_ADDR unless a filter supplies another address.
+	 */
+	public function test_client_ip_can_be_filtered(): void {
+		$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+
+		$this->assertSame( '10.0.0.1', Rate_Limiter::get_client_ip() );
+
+		add_filter(
+			'sfme_client_ip',
+			static function () {
+				return '203.0.113.9';
+			}
+		);
+
+		$this->assertSame( '203.0.113.9', Rate_Limiter::get_client_ip() );
+
+		remove_all_filters( 'sfme_client_ip' );
+		unset( $_SERVER['REMOTE_ADDR'] );
+	}
 }

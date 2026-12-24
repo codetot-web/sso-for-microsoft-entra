@@ -40,10 +40,13 @@ class OIDC_Client {
 	 * attempt, stores them as transients via State_Manager, then constructs
 	 * the full authorization URL that the browser should be redirected to.
 	 *
+	 * @param string $redirect_to Optional validated same-site URL to send the
+	 *                            user to after a successful login.
+	 *
 	 * @return string|\WP_Error Fully-qualified authorization URL, or WP_Error
 	 *                          when the discovery document cannot be fetched.
 	 */
-	public static function get_authorization_url() {
+	public static function get_authorization_url( string $redirect_to = '' ) {
 		// ------------------------------------------------------------------
 		// Step 1: Fetch discovery config to get the authorization_endpoint.
 		// ------------------------------------------------------------------
@@ -69,6 +72,7 @@ class OIDC_Client {
 		// can be retrieved during the callback.
 		// ------------------------------------------------------------------
 		State_Manager::store_pkce_verifier( $state, $pkce_verifier );
+		State_Manager::store_redirect( $state, $redirect_to );
 
 		// ------------------------------------------------------------------
 		// Step 4: Assemble the authorization URL.
@@ -122,11 +126,11 @@ class OIDC_Client {
 	 * @return array|\WP_Error User identity claims on success, WP_Error on failure.
 	 */
 	public static function handle_callback( array $params ) {
-		// Note: rate-limit check is handled by Login_Handler before calling
-		// this method. Applying check() again here would double-count attempts
-		// (H-6), locking users out after only 2 successful logins. We still
-		// record() individual failures below for accurate per-error tracking.
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		// Note: the rate-limit check is handled by Login_Handler before calling
+		// this method. This method is the only place that records attempts, and
+		// it records each failed callback exactly once, so only failures count
+		// towards the limit.
+		$ip = Rate_Limiter::get_client_ip();
 
 		// ------------------------------------------------------------------
 		// Step 2: Validate the OAuth state parameter.

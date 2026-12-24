@@ -119,4 +119,28 @@ class Test_State_Manager extends TestCase {
 
 		$this->assertFalse( State_Manager::validate_state( '' ) );
 	}
+
+	/**
+	 * A stored redirect is returned once and then consumed.
+	 *
+	 * @return void
+	 */
+	public function test_redirect_is_returned_once_for_its_state(): void {
+		State_Manager::store_redirect( 'state-a', 'https://example.test/members/' );
+
+		$this->assertSame( '', State_Manager::get_redirect( 'state-b' ) );
+		$this->assertSame( 'https://example.test/members/', State_Manager::get_redirect( 'state-a' ) );
+		$this->assertSame( '', State_Manager::get_redirect( 'state-a' ) );
+	}
+
+	/**
+	 * An empty redirect is not stored.
+	 *
+	 * @return void
+	 */
+	public function test_empty_redirect_is_not_stored(): void {
+		State_Manager::store_redirect( 'state-a', '' );
+
+		$this->assertSame( array(), $GLOBALS['_sfme_transients'] );
+	}
 }

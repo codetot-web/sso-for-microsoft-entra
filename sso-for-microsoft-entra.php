@@ -26,16 +26,6 @@ defined( 'ABSPATH' ) || exit;
 define( 'SFME_VERSION', '2.7.1' );
 
 /**
- * Database schema version.
- *
- * Increment when adding a new migration step in SFME\Upgrader so that
- * the upgrade routine runs automatically on the next admin page load.
- *
- * @var int
- */
-define( 'SFME_DB_VERSION', 1 );
-
-/**
  * Absolute path to the main plugin file.
  *
  * @var string

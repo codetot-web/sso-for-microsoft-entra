@@ -1,0 +1,16 @@
+# Files and directories left out of the WordPress.org release.
+/.git
+/.github
+/.wordpress-org
+/docs
+/tests
+/vendor
+/node_modules
+.distignore
+.gitignore
+composer.json
+composer.lock
+phpcs.xml.dist
+phpunit.xml.dist
+README.md
+CHANGELOG.md

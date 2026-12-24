@@ -418,6 +418,103 @@ if ( ! class_exists( 'WP_Error' ) ) {
 }
 
 // ---------------------------------------------------------------------------
+// 5a. URL, redirect and current-user stubs (Login_Handler tests)
+// ---------------------------------------------------------------------------
+
+if ( ! function_exists( 'home_url' ) ) {
+	/**
+	 * Stub for home_url().
+	 *
+	 * @param string $path Path relative to the home URL.
+	 * @return string
+	 */
+	function home_url( string $path = '' ): string {
+		return 'https://example.test' . $path;
+	}
+}
+
+if ( ! function_exists( 'add_query_arg' ) ) {
+	/**
+	 * Stub for add_query_arg() — single key/value form only.
+	 *
+	 * @param string $key   Query variable name.
+	 * @param string $value Query variable value.
+	 * @param string $url   URL to extend.
+	 * @return string
+	 */
+	function add_query_arg( string $key, string $value, string $url ): string {
+		return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $key . '=' . $value;
+	}
+}
+
+if ( ! function_exists( 'sanitize_url' ) ) {
+	/**
+	 * Stub for sanitize_url().
+	 *
+	 * @param string $url URL to sanitize.
+	 * @return string
+	 */
+	function sanitize_url( string $url ): string {
+		return trim( $url );
+	}
+}
+
+if ( ! function_exists( 'wp_validate_redirect' ) ) {
+	/**
+	 * Stub for wp_validate_redirect() — allows relative paths and the home host.
+	 *
+	 * @param string $location URL to validate.
+	 * @param string $fallback Value returned when the URL is not allowed.
+	 * @return string
+	 */
+	function wp_validate_redirect( string $location, string $fallback = '' ): string {
+		if ( 0 === strpos( $location, '/' ) && 0 !== strpos( $location, '//' ) ) {
+			return $location;
+		}
+
+		return 'example.test' === parse_url( $location, PHP_URL_HOST ) ? $location : $fallback;
+	}
+}
+
+if ( ! function_exists( 'wp_nonce_url' ) ) {
+	/**
+	 * Stub for wp_nonce_url().
+	 *
+	 * @param string $actionurl URL to add the nonce to.
+	 * @param string $action    Nonce action name.
+	 * @return string
+	 */
+	function wp_nonce_url( string $actionurl, string $action = '' ): string {
+		return add_query_arg( '_wpnonce', 'nonce-' . $action, $actionurl );
+	}
+}
+
+if ( ! function_exists( 'get_current_user_id' ) ) {
+	/**
+	 * Stub for get_current_user_id().
+	 *
+	 * @return int
+	 */
+	function get_current_user_id(): int {
+		return (int) ( $GLOBALS['_sfme_current_user_id'] ?? 0 );
+	}
+}
+
+if ( ! function_exists( 'get_user_meta' ) ) {
+	/**
+	 * Stub for get_user_meta().
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $key     Meta key.
+	 * @param bool   $single  Unused.
+	 * @return mixed
+	 */
+	function get_user_meta( int $user_id, string $key = '', bool $single = false ) {
+		return $GLOBALS['_sfme_user_meta'][ $user_id ][ $key ] ?? '';
+	}
+}
+
+// ---------------------------------------------------------------------------
 // 5. Load namespaced function stubs
 // ---------------------------------------------------------------------------
 

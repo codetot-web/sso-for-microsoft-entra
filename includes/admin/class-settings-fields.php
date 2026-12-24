@@ -84,6 +84,12 @@ class Settings_Fields {
 				'type'        => 'checkbox',
 				'description' => __( 'When Force SSO is enabled, still allow users with the administrator role to log in locally via wp-login.php.', 'sso-for-microsoft-entra' ),
 			),
+			array(
+				'id'          => \SFME\Plugin::OPTION_SINGLE_LOGOUT,
+				'label'       => __( 'Single Logout', 'sso-for-microsoft-entra' ),
+				'type'        => 'checkbox',
+				'description' => __( 'When a user who signed in with Microsoft logs out of WordPress, also sign them out of Microsoft Entra.', 'sso-for-microsoft-entra' ),
+			),
 		);
 	}
 

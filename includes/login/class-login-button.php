@@ -64,7 +64,7 @@ class Login_Button {
 		$button_style = (string) $plugin->get_option( 'sfme_button_style', 'default' );
 		$allow_local  = (bool) $plugin->get_option( 'sfme_allow_local_login', false );
 
-		$sso_url   = esc_url( home_url( '/sso/login' ) );
+		$sso_url   = esc_url( Login_Handler::get_login_url() );
 		$local_url = esc_url( add_query_arg( 'local', '1', wp_login_url() ) );
 
 		$template = SFME_PLUGIN_DIR . 'templates/login-button.php';

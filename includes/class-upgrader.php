@@ -3,7 +3,7 @@
  * Database upgrade routines for the Microsoft Entra SSO plugin.
  *
  * Uses a versioned option (sfme_db_version) to track which upgrades have
- * been applied. On every admin page load the upgrader compares the stored
+ * been applied. On every request the upgrader compares the stored
  * version against the plugin's current DB version constant and runs any
  * pending migrations.
  *
@@ -23,7 +23,7 @@ class Upgrader {
 	 * Current database version.
 	 *
 	 * Increment this constant when adding a new migration step so that
-	 * the upgrader runs the new step on the next admin page load.
+	 * the upgrader runs the new step on the next request.
 	 *
 	 * @var int
 	 */
@@ -37,12 +37,15 @@ class Upgrader {
 	const DB_VERSION_OPTION = 'sfme_db_version';
 
 	/**
-	 * Register the upgrade check on admin_init.
+	 * Register the upgrade check on init.
+	 *
+	 * The check is a single autoloaded option read, so it is cheap enough to
+	 * run on every request.
 	 *
 	 * @return void
 	 */
 	public static function init(): void {
-		add_action( 'admin_init', array( __CLASS__, 'maybe_upgrade' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 5 );
 	}
 
 	/**

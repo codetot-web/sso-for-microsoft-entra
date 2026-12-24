@@ -65,6 +65,7 @@ class Error_Logger {
 		'oidc_callback_failed'    => 'The OpenID Connect callback processing failed. The token exchange or ID token validation returned an error.',
 		'user_provision_failed'   => 'Failed to find or create a WordPress user account from the Entra ID identity claims.',
 		'user_not_found'          => 'The WordPress user account associated with the Entra ID identity could not be found or created.',
+		'login_rate_limited'      => 'Too many SSO logins were started from this IP address. The limit for starting logins has been exceeded.',
 		'state_invalid'           => 'The OAuth state parameter is invalid or has expired. The login session may have timed out.',
 		'pkce_verifier_missing'   => 'The PKCE code verifier could not be found. The login session may have timed out.',
 		'id_token_missing'        => 'No ID token was returned by the Microsoft Entra token endpoint.',
@@ -205,12 +206,8 @@ class Error_Logger {
 		$table_name = self::get_table_name();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table, no caching needed.
-		return (int) $wpdb->get_var(
-			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is a safe identifier, cannot be used as a prepare placeholder.
-				"SELECT COUNT(*) FROM {$table_name}"
-			)
-		);
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is a safe identifier; the query has no user input.
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table_name}" );
 	}
 
 	/**
@@ -239,13 +236,8 @@ class Error_Logger {
 
 		$table_name = self::get_table_name();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall cleanup.
-		$wpdb->query(
-			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is a safe identifier, cannot be used as a prepare placeholder.
-				"DROP TABLE IF EXISTS {$table_name}"
-			)
-		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Uninstall cleanup; table name is a safe identifier.
+		$wpdb->query( "DROP TABLE IF EXISTS {$table_name}" );
 	}
 
 	/**
@@ -275,6 +267,23 @@ class Error_Logger {
 	}
 
 	/**
+	 * Return the datetime before which log entries are purged.
+	 *
+	 * @param string $now Current site time in MySQL format (Y-m-d H:i:s).
+	 *
+	 * @return string Cutoff in MySQL format, LOG_RETENTION_DAYS before $now.
+	 */
+	public static function get_retention_cutoff( string $now ): string {
+		$cutoff = date_create_immutable( $now, new \DateTimeZone( 'UTC' ) );
+
+		if ( false === $cutoff ) {
+			$cutoff = date_create_immutable( 'now', new \DateTimeZone( 'UTC' ) );
+		}
+
+		return $cutoff->modify( '-' . self::LOG_RETENTION_DAYS . ' days' )->format( 'Y-m-d H:i:s' );
+	}
+
+	/**
 	 * Remove log entries older than LOG_RETENTION_DAYS and enforce
 	 * MAX_LOG_ENTRIES by deleting the oldest rows when the count
 	 * exceeds the limit.
@@ -293,7 +302,7 @@ class Error_Logger {
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is a safe identifier, cannot be used as a prepare placeholder.
 				"DELETE FROM {$table_name}
 				WHERE created_at < %s",
-				current_time( 'mysql' ) - ( self::LOG_RETENTION_DAYS * DAY_IN_SECONDS )
+				self::get_retention_cutoff( current_time( 'mysql' ) )
 			)
 		);
 
@@ -319,15 +328,13 @@ class Error_Logger {
 	/**
 	 * Obtain the client IP address for logging purposes.
 	 *
-	 * Uses REMOTE_ADDR as the authoritative value. Proxy headers are
-	 * intentionally ignored because they are trivially spoofed.
+	 * Uses the same address as the rate limiter so log entries and lock-outs
+	 * refer to the same client.
 	 *
 	 * @return string IP address string, or an empty string when unavailable.
 	 */
 	private static function get_client_ip(): string {
-		return isset( $_SERVER['REMOTE_ADDR'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
-			: '';
+		return \SFME\Security\Rate_Limiter::get_client_ip();
 	}
 
 	/**

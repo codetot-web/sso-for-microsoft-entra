@@ -57,6 +57,11 @@ class Plugin {
 	 */
 	const OPTION_RATE_LIMIT_WINDOW = 'sfme_rate_limit_window';
 
+	/**
+	 * Whether logging out of WordPress also signs SSO users out of Entra.
+	 */
+	const OPTION_SINGLE_LOGOUT = 'sfme_single_logout';
+
 	// -------------------------------------------------------------------------
 	// Singleton
 	// -------------------------------------------------------------------------
@@ -111,10 +116,17 @@ class Plugin {
 		// SSO action dispatch is handled via /sso/* rewrite endpoints (on_init).
 		add_action( 'login_init', array( $this, 'on_login_init' ) );
 
+		// Send SSO users through the Entra logout endpoint when single logout is on.
+		add_filter( 'logout_url', array( 'SFME\Login\Login_Handler', 'filter_logout_url' ) );
+
+		// Run pending database upgrades on any request, so the schema is current
+		// even when the plugin was updated in the background and no administrator
+		// has opened the dashboard yet.
+		Upgrader::init();
+
 		// Admin-only hooks — lazy-loaded to avoid unnecessary overhead.
 		if ( is_admin() ) {
 			add_action( 'admin_init', array( $this, 'on_admin_init' ) );
-			Upgrader::init();
 			add_action( 'admin_menu', array( $this, 'on_admin_menu' ) );
 			add_action( 'admin_enqueue_scripts', array( 'SFME\Admin\Settings_Page', 'enqueue_assets' ) );
 			add_action( 'admin_notices', array( 'SFME\Admin\Admin_Notices', 'render_notices' ) );
@@ -184,18 +196,18 @@ class Plugin {
 	}
 
 	/**
-	 * Login-page init hook — handles SSO callback and optional auto-redirect.
-	 *
-	 * Initialises Login_Handler (action routing + force-SSO) and Login_Button
-	 * (SSO button rendering + inline styles) on the WordPress login page.
+	 * Login-page init hook — applies Force SSO and renders the SSO button.
 	 *
 	 * @return void
 	 */
 	public function on_login_init(): void {
-		// Only render the SSO button on wp-login.php.
-		// SSO action dispatch is now handled via /sso/* rewrite endpoints
-		// registered in on_init() — do NOT register Login_Handler::init() here
-		// to avoid double-dispatch and doubled attack surface (H-1).
+		// Force SSO: redirects to /sso/login and exits when it applies. It is
+		// called directly because this method already runs on login_init.
+		\SFME\Login\Login_Handler::maybe_force_sso();
+
+		// SSO action dispatch is handled via the /sso/* rewrite endpoints
+		// registered in on_init(). Do NOT dispatch from wp-login.php as well:
+		// that would double the attack surface (H-1).
 		\SFME\Login\Login_Button::init();
 	}
 

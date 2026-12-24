@@ -296,6 +296,11 @@ class Settings_Page {
 			'sfme_allow_local_login',
 			array( 'sanitize_callback' => 'absint' )
 		);
+		register_setting(
+			self::OPTION_GROUP,
+			\SFME\Plugin::OPTION_SINGLE_LOGOUT,
+			array( 'sanitize_callback' => 'absint' )
+		);
 
 		foreach ( Settings_Fields::authentication_fields() as $field ) {
 			add_settings_field(

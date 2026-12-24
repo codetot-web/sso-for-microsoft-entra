@@ -1,8 +1,9 @@
 <?php
 /**
- * Login flow handler — intercepts wp-login.php actions for SSO.
+ * Login flow handler — handles the /sso/{login,callback,logout} endpoints.
  *
- * Handles all SSO-related actions on the WordPress login page:
+ * Plugin::handle_sso_request() maps each endpoint to an internal action name
+ * and calls dispatch():
  *  - entra_login      : redirect the browser to the IdP authorization endpoint.
  *  - entra_callback   : process the OIDC authorization code response.
  *  - entra_logout     : single log-out redirect.
@@ -38,21 +39,14 @@ class Login_Handler {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Register all login-page hooks.
+	 * Actions on wp-login.php that Force SSO must never redirect.
 	 *
-	 * Called once from Plugin::on_login_init(). Two separate priorities are
-	 * used so maybe_force_sso() runs before the standard form is rendered.
+	 * Logging out, unlocking a password-protected post and confirming a
+	 * privacy request all go through wp-login.php without being a login.
 	 *
-	 * @return void
+	 * @var string[]
 	 */
-	public static function init(): void {
-		// Priority 1 — runs before WordPress outputs any HTML so we can
-		// issue a redirect without "headers already sent" errors.
-		add_action( 'login_init', array( __CLASS__, 'maybe_force_sso' ), 1 );
-
-		// Default priority — dispatch SSO-specific actions.
-		add_action( 'login_init', array( __CLASS__, 'dispatch' ) );
-	}
+	const FORCE_SSO_EXEMPT_ACTIONS = array( 'logout', 'postpass', 'confirmaction' );
 
 	// -------------------------------------------------------------------------
 	// Dispatcher
@@ -112,17 +106,29 @@ class Login_Handler {
 		}
 
 		// Security: rate-limit by IP to reduce IdP redirect abuse.
-		$ip = self::get_client_ip();
-		if ( ! Rate_Limiter::check( $ip ) ) {
+		//
+		// Starting a login is not a failure, so it is counted in its own bucket
+		// with a much larger budget. The failure bucket is still checked so a
+		// locked-out client is stopped before being sent to Microsoft.
+		$ip       = self::get_client_ip();
+		$init_key = 'init|' . $ip;
+
+		if ( ! Rate_Limiter::check( $ip ) || ! Rate_Limiter::check( $init_key, Rate_Limiter::get_max_initiations() ) ) {
+			Error_Logger::log(
+				'login_rate_limited',
+				Error_Logger::get_error_label( 'login_rate_limited' ),
+				'login_handler'
+			);
+
 			wp_die(
 				esc_html__( 'Too many login attempts. Please try again later.', 'sso-for-microsoft-entra' ),
 				esc_html__( 'Rate Limited', 'sso-for-microsoft-entra' ),
 				array( 'response' => 429 )
 			);
 		}
-		Rate_Limiter::record( $ip );
+		Rate_Limiter::record( $init_key );
 
-		$auth_url = OIDC_Client::get_authorization_url();
+		$auth_url = OIDC_Client::get_authorization_url( self::get_requested_redirect() );
 
 		if ( is_wp_error( $auth_url ) ) {
 			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
@@ -182,14 +188,13 @@ class Login_Handler {
 		}
 
 		// Rate-limit by IP to prevent code-hammering.
-		// Note: OIDC_Client::handle_callback() also applies its own rate limit
-		// internally, but we check here first to fail fast before building params.
+		// Only the check happens here. OIDC_Client::handle_callback() records
+		// each failed callback once, so a successful login costs nothing.
 		$ip = self::get_client_ip();
 		if ( ! Rate_Limiter::check( $ip ) ) {
 			self::redirect_with_error( 'rate_limited' );
 			return;
 		}
-		Rate_Limiter::record( $ip );
 
 		// Delegate token exchange and claims extraction to OIDC_Client.
 		// Pass the entire $_GET array so it can access code, state, and any
@@ -207,7 +212,12 @@ class Login_Handler {
 			return;
 		}
 
-		self::authenticate_user( $claims, 'oidc' );
+		// The destination requested before the redirect to Microsoft was stored
+		// against the state token; Microsoft does not echo it back.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The OAuth state was validated by OIDC_Client::handle_callback().
+		$state = sanitize_text_field( wp_unslash( $_GET['state'] ) );
+
+		self::authenticate_user( $claims, 'oidc', State_Manager::get_redirect( $state ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -272,11 +282,14 @@ class Login_Handler {
 	/**
 	 * Automatically redirect unauthenticated visitors to the SSO login flow.
 	 *
-	 * Runs at priority 1 on login_init so it fires before any HTML output.
-	 * The redirect is skipped when:
+	 * Called from Plugin::on_login_init() on the login_init hook, before any
+	 * HTML output. The redirect is skipped when:
 	 *  - The user is already authenticated.
-	 *  - The current action is an SSO callback (would cause an infinite loop).
-	 *  - allow_local_login is enabled AND the ?local=1 query parameter is set.
+	 *  - The request is not a login (logout, post password, privacy confirmation).
+	 *  - wp-login.php is showing an SSO error or the "logged out" notice
+	 *    (redirecting would loop, or sign the user straight back in).
+	 *  - allow_local_login is enabled AND either ?local=1 is set or the local
+	 *    login form is being submitted.
 	 *
 	 * @return void
 	 */
@@ -296,26 +309,78 @@ class Login_Handler {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$action = isset( $_GET['action'] ) ? sanitize_key( $_GET['action'] ) : '';
 
-		// Security: never redirect mid-callback — that would create an infinite
-		// loop and discard the authorization code.
-		$sso_actions = array( 'entra_login', 'entra_callback', 'entra_logout' );
-		if ( in_array( $action, $sso_actions, true ) ) {
+		if ( in_array( $action, self::FORCE_SSO_EXEMPT_ACTIONS, true ) ) {
+			return;
+		}
+
+		// A failed SSO attempt lands on wp-login.php?sso_error=…; redirecting
+		// again would loop and hide the error. After logging out, redirecting
+		// would sign the user straight back in through their Microsoft session.
+		// The form shown in these cases cannot be used to log in locally: its
+		// POST is redirected below unless local login is allowed.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['sso_error'] ) || isset( $_GET['loggedout'] ) ) {
 			return;
 		}
 
 		// Allow a local-login bypass so admins can recover access if SSO breaks.
-		// The bypass requires the ?local=1 query parameter.
+		// The bypass requires the ?local=1 query parameter. The login form posts
+		// back to wp-login.php without it, so the submission is let through too.
 		$allow_local = (bool) $plugin->get_option( 'sfme_allow_local_login', false );
+		$is_post     = isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'];
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( $allow_local && isset( $_GET['local'] ) && '1' === $_GET['local'] ) {
+		$is_local = isset( $_GET['local'] ) && '1' === $_GET['local'];
+
+		if ( $allow_local && ( $is_local || $is_post ) ) {
 			return;
 		}
 
-		// Build the SSO initiation URL.
-		$sso_url = home_url( '/sso/login' );
-
-		wp_redirect( $sso_url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
+		wp_safe_redirect( self::get_login_url() );
 		exit;
+	}
+
+	/**
+	 * Return the URL that starts the SSO flow.
+	 *
+	 * Carries the current request's redirect_to parameter along so the user
+	 * ends up on the page they were heading to before they had to log in.
+	 *
+	 * @return string URL of the /sso/login endpoint.
+	 */
+	public static function get_login_url(): string {
+		$url         = home_url( '/sso/login' );
+		$redirect_to = self::get_requested_redirect();
+
+		if ( '' !== $redirect_to ) {
+			$url = add_query_arg( 'redirect_to', rawurlencode( $redirect_to ), $url );
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Send users who signed in with SSO through the Entra logout endpoint.
+	 *
+	 * Hooked on the logout_url filter. Only active when single logout is
+	 * enabled in the settings, and only for sessions that started with SSO,
+	 * so local accounts keep the normal WordPress logout.
+	 *
+	 * @param string $logout_url Default WordPress logout URL.
+	 *
+	 * @return string Logout URL to use.
+	 */
+	public static function filter_logout_url( $logout_url ) {
+		if ( ! (bool) get_option( Plugin::OPTION_SINGLE_LOGOUT, false ) ) {
+			return $logout_url;
+		}
+
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id || 'oidc' !== User_Meta::get( $user_id, User_Meta::LOGIN_METHOD ) ) {
+			return $logout_url;
+		}
+
+		return wp_nonce_url( home_url( '/sso/logout' ), 'log-out' );
 	}
 
 	// -------------------------------------------------------------------------
@@ -325,12 +390,13 @@ class Login_Handler {
 	/**
 	 * Find or create a WordPress user from IdP claims, then log them in.
 	 *
-	 * @param array  $claims   Normalised user claims (sub, email, given_name, …).
-	 * @param string $protocol Authentication protocol used — stored as user meta.
+	 * @param array  $claims      Normalised user claims (sub, email, given_name, …).
+	 * @param string $protocol    Authentication protocol used — stored as user meta.
+	 * @param string $redirect_to Destination stored when the login was started.
 	 *
 	 * @return void
 	 */
-	private static function authenticate_user( array $claims, string $protocol ): void {
+	private static function authenticate_user( array $claims, string $protocol, string $redirect_to = '' ): void {
 		// Delegate user provisioning / lookup to User_Handler.
 		// find_or_create() accepts only the claims array; protocol is stored separately below.
 		$user_id = User_Handler::find_or_create( $claims );
@@ -344,7 +410,9 @@ class Login_Handler {
 			return;
 		}
 
-		if ( ! $user_id || ! get_userdata( $user_id ) ) {
+		$user = $user_id ? get_userdata( $user_id ) : false;
+
+		if ( ! $user ) {
 			self::redirect_with_error( 'user_not_found' );
 			return;
 		}
@@ -360,6 +428,11 @@ class Login_Handler {
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, false );
 
+		// Fire the core login action so audit logs, session managers, 2FA and
+		// other plugins that listen for logins also see SSO logins.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+		do_action( 'wp_login', $user->user_login, $user );
+
 		/**
 		 * Fires after a user has been authenticated via Entra SSO.
 		 *
@@ -369,10 +442,7 @@ class Login_Handler {
 		 */
 		do_action( 'sfme_user_authenticated', $user_id, $claims, $protocol );
 
-		// Determine redirect destination.
-		$redirect_to = self::get_redirect_url();
-
-		wp_safe_redirect( $redirect_to );
+		wp_safe_redirect( self::get_redirect_url( $redirect_to, $user_id ) );
 		exit;
 	}
 
@@ -406,12 +476,39 @@ class Login_Handler {
 	/**
 	 * Determine the post-login redirect URL.
 	 *
-	 * Respects the standard WordPress 'redirect_to' parameter but validates
-	 * it to prevent open-redirect attacks. Falls back to the admin dashboard.
+	 * Uses the destination stored when the login was started and falls back
+	 * to the admin dashboard. The result is validated to prevent open
+	 * redirects, including after the filter has run.
+	 *
+	 * @param string $stored  Destination stored against the OAuth state.
+	 * @param int    $user_id ID of the user who just logged in.
 	 *
 	 * @return string Validated, safe redirect URL.
 	 */
-	private static function get_redirect_url(): string {
+	private static function get_redirect_url( string $stored, int $user_id ): string {
+		$default = admin_url();
+
+		// Security: wp_validate_redirect() only permits same-host URLs.
+		$redirect_to = '' !== $stored ? wp_validate_redirect( $stored, $default ) : $default;
+
+		/**
+		 * Filters where a user is sent after a successful SSO login.
+		 *
+		 * @param string $redirect_to Destination URL.
+		 * @param int    $user_id     ID of the user who just logged in.
+		 * @param string $stored      Destination requested before the login, or ''.
+		 */
+		$redirect_to = (string) apply_filters( 'sfme_login_redirect', $redirect_to, $user_id, $stored );
+
+		return wp_validate_redirect( $redirect_to, $default );
+	}
+
+	/**
+	 * Read and validate the redirect_to parameter of the current request.
+	 *
+	 * @return string Same-site URL, or an empty string when absent or unsafe.
+	 */
+	private static function get_requested_redirect(): string {
 		// Security (M-2): use $_GET only — $_REQUEST merges cookies which could
 		// be abused for session fixation in edge cases.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Standard WordPress redirect_to parameter; validated by wp_validate_redirect() below.
@@ -420,29 +517,22 @@ class Login_Handler {
 			: '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		if ( '' !== $redirect_to ) {
-			// Security: wp_validate_redirect() only permits same-host URLs.
-			// Pass admin_url() as the fallback so attackers cannot redirect
-			// to external domains by manipulating the redirect_to parameter.
-			return wp_validate_redirect( $redirect_to, admin_url() );
+		if ( '' === $redirect_to ) {
+			return '';
 		}
 
-		return admin_url();
+		return wp_validate_redirect( $redirect_to, '' );
 	}
 
 	/**
 	 * Obtain the client IP address for rate-limiting purposes.
 	 *
-	 * Uses REMOTE_ADDR as the authoritative value. Proxy headers (X-Forwarded-For
-	 * etc.) are intentionally ignored because they are trivially spoofed and
-	 * would let an attacker bypass IP-based rate limits.
+	 * See Rate_Limiter::get_client_ip() for how the address is resolved.
 	 *
 	 * @return string IP address string, or an empty string when unavailable.
 	 */
 	private static function get_client_ip(): string {
-		return isset( $_SERVER['REMOTE_ADDR'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
-			: '';
+		return Rate_Limiter::get_client_ip();
 	}
 
 	/**
