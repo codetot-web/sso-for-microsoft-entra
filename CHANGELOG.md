@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `sfme_login_redirect` filter to choose where users land after an SSO login (#38).
 - `sfme_client_ip` filter so sites behind a trusted reverse proxy or CDN can supply the real visitor address for rate limiting and the error log (#36).
 - `sfme_rate_limit_initiations` filter for the number of logins one client may start per window (#36).
+- Developer documentation: `docs/architecture.md` and `docs/hooks.md`.
 - `.distignore` so tests, development docs and tooling files are left out of the WordPress.org release (#41).
 
 ### Fixed

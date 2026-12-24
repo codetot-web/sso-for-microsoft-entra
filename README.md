@@ -70,6 +70,12 @@ Click the **Help** button (top-right) on the settings page for step-by-step guid
 - **Azure Setup** — Full app registration walkthrough
 - **Troubleshooting** — Common errors and fixes
 
+## Documentation
+
+- [Setup guide](docs/setup-guide.md) — app registration, settings, troubleshooting
+- [Architecture](docs/architecture.md) — components, login flow, stored data, upgrades, release
+- [Hooks](docs/hooks.md) — filters, actions and error codes
+
 ## Security
 
 - PKCE (Proof Key for Code Exchange) prevents authorization code interception
