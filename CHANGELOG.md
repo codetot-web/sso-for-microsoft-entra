@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Allow Local Login** is now enabled by default, so a site that has never saved the setting keeps the WordPress login form available under Force SSO. A value already saved in the settings is kept.
+- **Allow Local Login** is now enabled by default, so a site that has never saved the setting keeps the WordPress login form available under Force SSO. A value already saved in the settings is kept, except that sites with Force SSO ticked get Allow Local Login switched on once during the upgrade, because Force SSO takes effect for the first time in this version.
 - Removed the unused `SFME_DB_VERSION` constant and the PHP 7 branch in the token validator; PHPCS compatibility target now matches the required PHP 8.0 (#41).
 - README and setup guide no longer mention the removed default-role option and use the current `sfme_` filter names (#41).
 

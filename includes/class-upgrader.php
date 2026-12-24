@@ -27,7 +27,7 @@ class Upgrader {
 	 *
 	 * @var int
 	 */
-	const DB_VERSION = 2;
+	const DB_VERSION = 3;
 
 	/**
 	 * Option name that stores the current database version.
@@ -78,6 +78,7 @@ class Upgrader {
 		$upgrades = array(
 			1 => array( __CLASS__, 'upgrade_v1' ),
 			2 => array( __CLASS__, 'upgrade_v2' ),
+			3 => array( __CLASS__, 'upgrade_v3' ),
 		);
 
 		foreach ( $upgrades as $version => $callback ) {
@@ -129,5 +130,25 @@ class Upgrader {
 	 */
 	private static function upgrade_v2(): void {
 		\SFME\Logging\Error_Logger::install_table();
+	}
+
+	/**
+	 * Upgrade step 3 — Keep local login available where Force SSO is on.
+	 *
+	 * Force SSO had no effect before this version, so a site could have it
+	 * ticked with Allow Local Login off without ever being locked out. Now
+	 * that Force SSO works, that combination would block every WordPress
+	 * password login the moment the plugin is updated. Turn Allow Local Login
+	 * on once for those sites; administrators can switch it off again after
+	 * confirming that SSO works.
+	 *
+	 * @return void
+	 */
+	private static function upgrade_v3(): void {
+		if ( ! (bool) get_option( Plugin::OPTION_AUTO_REDIRECT, false ) ) {
+			return;
+		}
+
+		update_option( Plugin::OPTION_ALLOW_LOCAL_LOGIN, 1 );
 	}
 }
