@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rate limiter no longer locks out legitimate users. Only failed callbacks count towards the limit, each once; starting a login is counted separately with a larger budget (#36).
 - Error log entries older than 30 days are purged again. The cutoff was calculated from a date string and never matched, and raised a PHP warning on every log write (#37).
 - `redirect_to` is kept through the Microsoft redirect, so users return to the page they were trying to open instead of always landing in wp-admin (#38).
+- Errors returned by Microsoft to the callback (for example `access_denied` when the user cancels) are logged and shown as `idp_error_*` again. WordPress removes the `error` parameter from `$_GET` on rewritten URLs, so every such error was reported as missing callback parameters.
 - SSO logins now fire the core `wp_login` action, so audit logs, session managers and other plugins see them (#39).
 - Database upgrades run on any request, not only in wp-admin, so the error log table exists after a background update (#41).
 - Removed `$wpdb->prepare()` calls without placeholders in the error logger (#37).

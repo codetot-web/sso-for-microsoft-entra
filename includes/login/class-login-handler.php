@@ -171,10 +171,8 @@ class Login_Handler {
 		}
 
 		// Surface IdP errors immediately with a safe error code.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['error'] ) ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$idp_error = sanitize_key( $_GET['error'] );
+		$idp_error = self::get_idp_error();
+		if ( '' !== $idp_error ) {
 			self::redirect_with_error( 'idp_error_' . $idp_error );
 			return;
 		}
@@ -501,6 +499,26 @@ class Login_Handler {
 		$redirect_to = (string) apply_filters( 'sfme_login_redirect', $redirect_to, $user_id, $stored );
 
 		return wp_validate_redirect( $redirect_to, $default );
+	}
+
+	/**
+	 * Return the error code Microsoft sent to the callback, if any.
+	 *
+	 * WordPress removes $_GET['error'] whenever a rewrite rule matches the
+	 * request (see WP::parse_request()), which is always the case for
+	 * /sso/callback, so the value is read from the raw query string.
+	 *
+	 * @return string Sanitized error code, or an empty string when absent.
+	 */
+	private static function get_idp_error(): string {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Parsed below; only the error key is used and it is passed through sanitize_key().
+		$query = isset( $_SERVER['QUERY_STRING'] ) ? wp_unslash( $_SERVER['QUERY_STRING'] ) : '';
+
+		wp_parse_str( (string) $query, $params );
+
+		return isset( $params['error'] ) && is_string( $params['error'] )
+			? sanitize_key( $params['error'] )
+			: '';
 	}
 
 	/**

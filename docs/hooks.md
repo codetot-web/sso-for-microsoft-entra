@@ -128,6 +128,7 @@ Codes written to the error log and passed to `wp-login.php?sso_error=`. IdP erro
 | `sso_build_url_failed` | The discovery document could not be fetched or parsed. |
 | `invalid_request_method` | The callback was not a GET request. |
 | `missing_callback_params` | `code` or `state` is missing. |
+| `idp_error_<code>` | Microsoft returned an error to the callback, for example `idp_error_access_denied`. |
 | `rate_limited` | Too many failed callbacks from this address. |
 | `login_rate_limited` | Too many logins started from this address. |
 | `oidc_callback_failed` | State, token exchange or ID token validation failed. |
