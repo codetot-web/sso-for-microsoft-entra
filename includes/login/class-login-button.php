@@ -62,7 +62,7 @@ class Login_Button {
 			__( 'Sign in with Microsoft', 'sso-for-microsoft-entra' )
 		);
 		$button_style = (string) $plugin->get_option( 'sfme_button_style', 'default' );
-		$allow_local  = (bool) $plugin->get_option( 'sfme_allow_local_login', false );
+		$allow_local  = Plugin::is_local_login_allowed();
 
 		$sso_url   = esc_url( Login_Handler::get_login_url() );
 		$local_url = esc_url( add_query_arg( 'local', '1', wp_login_url() ) );

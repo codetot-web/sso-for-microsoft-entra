@@ -58,6 +58,11 @@ class Plugin {
 	const OPTION_RATE_LIMIT_WINDOW = 'sfme_rate_limit_window';
 
 	/**
+	 * Whether the local WordPress login form stays reachable under Force SSO.
+	 */
+	const OPTION_ALLOW_LOCAL_LOGIN = 'sfme_allow_local_login';
+
+	/**
 	 * Whether logging out of WordPress also signs SSO users out of Entra.
 	 */
 	const OPTION_SINGLE_LOGOUT = 'sfme_single_logout';
@@ -263,5 +268,18 @@ class Plugin {
 	 */
 	public function get_option( string $key, $default_value = false ) {
 		return get_option( $key, $default_value );
+	}
+
+	/**
+	 * Whether local WordPress login is allowed alongside SSO.
+	 *
+	 * Enabled by default, so a site that has never saved this setting keeps a
+	 * way in when SSO is misconfigured or Microsoft is unreachable. Once the
+	 * settings form has been saved, the stored value (0 or 1) is used.
+	 *
+	 * @return bool
+	 */
+	public static function is_local_login_allowed(): bool {
+		return (bool) get_option( self::OPTION_ALLOW_LOCAL_LOGIN, 1 );
 	}
 }

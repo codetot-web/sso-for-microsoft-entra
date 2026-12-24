@@ -101,7 +101,7 @@ The **Redirect URI** is displayed below these fields — it is auto-generated an
 ### 2.3 Authentication Section
 
 - **Force SSO**: Redirects every visit to `wp-login.php` straight to Microsoft. Logging out, password-protected posts and SSO error messages are not redirected. Test SSO with this option off first.
-- **Allow local login**: Keep this checked during initial setup and testing so you can still log in with your WordPress username/password if something goes wrong. With Force SSO on, the local form is reached at `wp-login.php?local=1`. You can uncheck it later to force all logins through Microsoft.
+- **Allow local login**: Checked by default. Keep it checked during initial setup and testing so you can still log in with your WordPress username/password if something goes wrong. With Force SSO on, the local form is reached at `wp-login.php?local=1`. You can uncheck it later to force all logins through Microsoft.
 - **Single Logout**: When checked, users who signed in with Microsoft are also signed out of Microsoft Entra when they log out of WordPress. To return users to your site afterwards, add your site's home URL with `?loggedout=true` (for example `https://yoursite.com/?loggedout=true`) to the app registration's **Redirect URIs**. Leave it unchecked if a WordPress logout should not end the Microsoft session.
 
 After signing in, users return to the page they were trying to open. When there is none, they are sent to the dashboard; use the `sfme_login_redirect` filter to choose another destination.

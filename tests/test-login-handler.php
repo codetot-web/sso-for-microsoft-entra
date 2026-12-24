@@ -104,4 +104,19 @@ class Test_Login_Handler extends TestCase {
 			Login_Handler::filter_logout_url( 'https://example.test/wp-login.php?action=logout' )
 		);
 	}
+
+	/**
+	 * Local login is allowed until the setting has been saved as off.
+	 *
+	 * @return void
+	 */
+	public function test_local_login_is_allowed_by_default(): void {
+		$this->assertTrue( Plugin::is_local_login_allowed(), 'Unsaved setting must default to allowed.' );
+
+		$GLOBALS['_sfme_options'][ Plugin::OPTION_ALLOW_LOCAL_LOGIN ] = 0;
+		$this->assertFalse( Plugin::is_local_login_allowed(), 'A saved 0 must be respected.' );
+
+		$GLOBALS['_sfme_options'][ Plugin::OPTION_ALLOW_LOCAL_LOGIN ] = 1;
+		$this->assertTrue( Plugin::is_local_login_allowed() );
+	}
 }

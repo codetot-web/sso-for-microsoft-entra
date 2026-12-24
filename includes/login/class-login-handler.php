@@ -326,7 +326,7 @@ class Login_Handler {
 		// Allow a local-login bypass so admins can recover access if SSO breaks.
 		// The bypass requires the ?local=1 query parameter. The login form posts
 		// back to wp-login.php without it, so the submission is let through too.
-		$allow_local = (bool) $plugin->get_option( 'sfme_allow_local_login', false );
+		$allow_local = Plugin::is_local_login_allowed();
 		$is_post     = isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'];
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$is_local = isset( $_GET['local'] ) && '1' === $_GET['local'];

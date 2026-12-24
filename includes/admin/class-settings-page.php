@@ -293,8 +293,11 @@ class Settings_Page {
 		);
 		register_setting(
 			self::OPTION_GROUP,
-			'sfme_allow_local_login',
-			array( 'sanitize_callback' => 'absint' )
+			\SFME\Plugin::OPTION_ALLOW_LOCAL_LOGIN,
+			array(
+				'sanitize_callback' => 'absint',
+				'default'           => 1,
+			)
 		);
 		register_setting(
 			self::OPTION_GROUP,
