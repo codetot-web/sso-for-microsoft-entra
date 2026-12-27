@@ -69,6 +69,23 @@ class User_Handler {
 						);
 					}
 
+					// Accounts that can manage the site are not linked by email
+					// unless the site owner has opted in: a matching email is
+					// not proof of identity, and these accounts have the most
+					// to lose.
+					if ( self::is_privileged_user( $user ) && ! self::is_privileged_linking_allowed( (int) $user->ID, $claims ) ) {
+						/** This action is documented in includes/user/class-user-handler.php */
+						do_action( 'sfme_email_link_refused', (int) $user->ID, $claims );
+
+						return new \WP_Error(
+							'sfme_link_privileged',
+							esc_html__(
+								'This WordPress account can manage the site, so it is not linked to a Microsoft identity by email automatically. Please contact your site administrator.',
+								'sso-for-microsoft-entra'
+							)
+						);
+					}
+
 					$user_id = $user->ID;
 
 					/**
@@ -225,6 +242,54 @@ class User_Handler {
 	// -------------------------------------------------------------------------
 	// Private helpers
 	// -------------------------------------------------------------------------
+
+	/**
+	 * Capabilities that mark an account as able to manage the site or its users.
+	 */
+	const PRIVILEGED_CAPABILITIES = array( 'manage_options', 'edit_users', 'promote_users', 'create_users' );
+
+	/**
+	 * Whether a user can manage the site or other users.
+	 *
+	 * @param \WP_User $user User matched by email.
+	 * @return bool
+	 */
+	private static function is_privileged_user( \WP_User $user ): bool {
+		if ( is_multisite() && is_super_admin( (int) $user->ID ) ) {
+			return true;
+		}
+
+		foreach ( self::PRIVILEGED_CAPABILITIES as $capability ) {
+			if ( user_can( $user, $capability ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a privileged account may be linked by email.
+	 *
+	 * Off unless the "Link Administrators by Email" setting is ticked.
+	 *
+	 * @param int   $user_id WordPress user ID matched by email.
+	 * @param array $claims  Decoded identity claims.
+	 * @return bool
+	 */
+	private static function is_privileged_linking_allowed( int $user_id, array $claims ): bool {
+		$allowed = (bool) get_option( \SFME\Plugin::OPTION_LINK_PRIVILEGED, false );
+
+		/**
+		 * Filters whether an account that can manage the site or its users may
+		 * be linked to an Entra identity by matching email addresses.
+		 *
+		 * @param bool  $allowed Value of the "Link Administrators by Email" setting. Default false.
+		 * @param int   $user_id WordPress user ID matched by email.
+		 * @param array $claims  Decoded identity claims.
+		 */
+		return (bool) apply_filters( 'sfme_allow_privileged_email_linking', $allowed, $user_id, $claims );
+	}
 
 	/**
 	 * Whether a WordPress user is already linked to a different Entra identity.

@@ -404,7 +404,13 @@ class Login_Handler {
 				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Intentional debug logging when WP_DEBUG is enabled
 				error_log( 'SFME user provisioning error: ' . $user_id->get_error_message() );
 			}
-			self::redirect_with_error( 'user_provision_failed' );
+
+			// Refused links get their own code so the administrator can tell
+			// them apart from a failed account creation in the error log.
+			$link_errors = array( 'sfme_link_conflict', 'sfme_link_privileged' );
+			$error_code  = in_array( $user_id->get_error_code(), $link_errors, true ) ? $user_id->get_error_code() : 'user_provision_failed';
+
+			self::redirect_with_error( $error_code );
 			return;
 		}
 

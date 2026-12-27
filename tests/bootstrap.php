@@ -500,6 +500,30 @@ if ( ! function_exists( 'get_current_user_id' ) ) {
 	}
 }
 
+if ( ! function_exists( 'user_can' ) ) {
+	/**
+	 * Stub for user_can(). Reads capabilities from a global test store.
+	 *
+	 * @param WP_User $user       User object.
+	 * @param string  $capability Capability name.
+	 * @return bool
+	 */
+	function user_can( $user, string $capability ): bool {
+		return in_array( $capability, $GLOBALS['_sfme_user_caps'][ $user->ID ] ?? array(), true );
+	}
+}
+
+if ( ! function_exists( 'is_multisite' ) ) {
+	/**
+	 * Stub for is_multisite().
+	 *
+	 * @return bool
+	 */
+	function is_multisite(): bool {
+		return false;
+	}
+}
+
 if ( ! function_exists( 'get_user_meta' ) ) {
 	/**
 	 * Stub for get_user_meta().

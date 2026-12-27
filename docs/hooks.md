@@ -33,6 +33,16 @@ Whether an existing WordPress user may be matched to an Entra identity by email 
 add_filter( 'sfme_allow_email_linking', '__return_false' );
 ```
 
+### `sfme_allow_privileged_email_linking`
+
+Whether an account that can manage the site or its users may be matched by email. The default is the **Link Administrators by Email** setting, which is off. An account that is already linked to an object ID is not affected.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$allowed` | bool | Value of the setting. |
+| `$user_id` | int | User matched by email. |
+| `$claims` | array | ID token claims. |
+
 ### `sfme_login_redirect`
 
 Where the user is sent after a successful SSO login. The returned URL must be on the same site; anything else falls back to wp-admin.
@@ -108,6 +118,15 @@ add_action(
 ### `sfme_user_linked_by_email`
 
 Fires when an existing WordPress user is matched to an Entra identity by email.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `$user_id` | int | Matched user. |
+| `$claims` | array | ID token claims. |
+
+### `sfme_email_link_refused`
+
+Fires when a user was matched by email but not linked, because the account already belongs to another Entra identity or can manage the site while **Link Administrators by Email** is off. The login fails with `sfme_link_conflict` or `sfme_link_privileged`.
 
 | Parameter | Type | Description |
 |---|---|---|

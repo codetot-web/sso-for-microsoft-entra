@@ -67,6 +67,11 @@ class Plugin {
 	 */
 	const OPTION_SINGLE_LOGOUT = 'sfme_single_logout';
 
+	/**
+	 * Whether accounts that can manage the site may be linked by email.
+	 */
+	const OPTION_LINK_PRIVILEGED = 'sfme_link_privileged_by_email';
+
 	// -------------------------------------------------------------------------
 	// Singleton
 	// -------------------------------------------------------------------------

@@ -329,6 +329,11 @@ class Settings_Page {
 			\SFME\Plugin::OPTION_USER_PROVISIONING,
 			array( 'sanitize_callback' => 'absint' )
 		);
+		register_setting(
+			self::OPTION_GROUP,
+			\SFME\Plugin::OPTION_LINK_PRIVILEGED,
+			array( 'sanitize_callback' => 'absint' )
+		);
 
 		foreach ( Settings_Fields::provisioning_fields() as $field ) {
 			add_settings_field(

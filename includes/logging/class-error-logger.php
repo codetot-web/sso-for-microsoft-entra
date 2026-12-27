@@ -65,6 +65,8 @@ class Error_Logger {
 		'oidc_callback_failed'    => 'The OpenID Connect callback processing failed. The token exchange or ID token validation returned an error.',
 		'user_provision_failed'   => 'Failed to find or create a WordPress user account from the Entra ID identity claims.',
 		'user_not_found'          => 'The WordPress user account associated with the Entra ID identity could not be found or created.',
+		'sfme_link_conflict'      => 'The WordPress account with this email address is already linked to a different Microsoft identity.',
+		'sfme_link_privileged'    => 'The WordPress account with this email address can manage the site, and linking such accounts by email is turned off.',
 		'login_rate_limited'      => 'Too many SSO logins were started from this IP address. The limit for starting logins has been exceeded.',
 		'state_invalid'           => 'The OAuth state parameter is invalid or has expired. The login session may have timed out.',
 		'pkce_verifier_missing'   => 'The PKCE code verifier could not be found. The login session may have timed out.',

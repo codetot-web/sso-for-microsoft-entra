@@ -135,6 +135,55 @@ class Test_User_Handler extends TestCase {
 	}
 
 	/**
+	 * Accounts that can manage the site or its users are privileged.
+	 *
+	 * @return void
+	 */
+	public function test_privileged_user_detection(): void {
+		$GLOBALS['_sfme_user_caps'] = array(
+			1 => array( 'manage_options', 'edit_posts' ),
+			2 => array( 'edit_posts', 'publish_posts' ),
+			3 => array( 'promote_users' ),
+		);
+
+		$method = new \ReflectionMethod( User_Handler::class, 'is_privileged_user' );
+		$method->setAccessible( true );
+
+		$this->assertTrue( $method->invoke( null, new \WP_User( 1, 'admin@example.com' ) ) );
+		$this->assertFalse( $method->invoke( null, new \WP_User( 2, 'author@example.com' ) ) );
+		$this->assertTrue( $method->invoke( null, new \WP_User( 3, 'hr@example.com' ) ) );
+
+		$GLOBALS['_sfme_user_caps'] = array();
+	}
+
+	/**
+	 * Linking a privileged account by email is off by default and follows
+	 * the setting, which the filter can override.
+	 *
+	 * @return void
+	 */
+	public function test_privileged_linking_is_off_by_default(): void {
+		$method = new \ReflectionMethod( User_Handler::class, 'is_privileged_linking_allowed' );
+		$method->setAccessible( true );
+
+		$this->assertFalse( $method->invoke( null, 1, array() ) );
+
+		update_option( \SFME\Plugin::OPTION_LINK_PRIVILEGED, 1 );
+		$this->assertTrue( $method->invoke( null, 1, array() ) );
+
+		add_filter(
+			'sfme_allow_privileged_email_linking',
+			function () {
+				return false;
+			}
+		);
+		$this->assertFalse( $method->invoke( null, 1, array() ) );
+
+		remove_all_filters( 'sfme_allow_privileged_email_linking' );
+		update_option( \SFME\Plugin::OPTION_LINK_PRIVILEGED, 0 );
+	}
+
+	/**
 	 * Call the private is_email_linking_allowed() helper via reflection.
 	 *
 	 * @param array $claims Decoded identity claims.

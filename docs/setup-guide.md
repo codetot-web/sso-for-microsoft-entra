@@ -109,6 +109,7 @@ After signing in, users return to the page they were trying to open. When there 
 ### 2.4 User Provisioning
 
 - **Auto-create users**: Enable this to automatically create a WordPress account the first time a user signs in via Microsoft Entra. If disabled, users must already have a WordPress account with a matching email address.
+- **Link administrators by email**: Off by default. Existing accounts are matched to a Microsoft identity by email on their first SSO login, but accounts that can manage the site or its users are skipped unless this is ticked. To move your administrators to SSO, tick it, have each of them sign in with Microsoft once, then untick it. Until then they can still use `wp-login.php?local=1`.
 - All new SSO users are assigned the **Subscriber** role. Administrators can promote users to other roles manually from the Users screen.
 
 > New accounts will have the email address and display name from the Microsoft token. Users can change their WordPress display name later in their profile.
