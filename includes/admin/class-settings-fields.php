@@ -83,7 +83,7 @@ class Settings_Fields {
 				'label'       => __( 'Allow Local Login', 'sso-for-microsoft-entra' ),
 				'type'        => 'checkbox',
 				'default'     => '1',
-				'description' => __( 'When Force SSO is enabled, still allow users with the administrator role to log in locally via wp-login.php.', 'sso-for-microsoft-entra' ),
+				'description' => __( 'When Force SSO is enabled, keep the WordPress login form available at wp-login.php?local=1 as a fallback.', 'sso-for-microsoft-entra' ),
 			),
 			array(
 				'id'          => \SFME\Plugin::OPTION_SINGLE_LOGOUT,
