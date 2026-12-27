@@ -83,6 +83,19 @@ class Error_Logger {
 		'jwt_expired'             => 'The ID token has expired. The token was issued too long ago.',
 		'jwt_issuer_mismatch'     => 'The ID token issuer does not match the expected Microsoft Entra issuer.',
 		'jwt_audience_mismatch'   => 'The ID token audience does not match the expected Client ID.',
+		'jwt_audience_missing'    => 'The ID token does not contain an audience claim.',
+		'jwt_malformed'           => 'The ID token is not a well-formed JWT.',
+		'jwt_algorithm_rejected'  => 'The ID token is signed with an algorithm that is not accepted. Only RS256 is allowed.',
+		'jwt_not_yet_valid'       => 'The ID token is not valid yet. The server clock may be behind.',
+		'jwt_iat_missing'         => 'The ID token does not contain an issued-at claim.',
+		'jwt_nonce_mismatch'      => 'The ID token nonce does not match the one sent with the login request.',
+		'jwks_uri_missing'        => 'The OpenID Connect discovery document does not list a signing key address.',
+		'jwks_fetch_failed'       => 'Failed to fetch the signing keys from Microsoft Entra.',
+		'jwks_invalid'            => 'The signing keys returned by Microsoft Entra could not be read.',
+		'token_parse_failed'      => 'The token endpoint response from Microsoft Entra could not be parsed.',
+		'token_error'             => 'Microsoft Entra rejected the token request without giving a reason.',
+		'invalid_client'          => 'Microsoft Entra rejected the client credentials. The Client Secret may be wrong or expired.',
+		'invalid_grant'           => 'Microsoft Entra rejected the authorization code. It may have expired or already been used.',
 	);
 
 	/**
