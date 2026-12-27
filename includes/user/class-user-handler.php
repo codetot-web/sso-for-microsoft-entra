@@ -46,6 +46,29 @@ class User_Handler {
 			if ( $email && self::is_email_linking_allowed( $claims ) ) {
 				$user = get_user_by( 'email', $email );
 				if ( $user instanceof \WP_User ) {
+					// An account that already belongs to another Entra identity
+					// is never re-linked by email: the email claim is mutable,
+					// the object ID is not.
+					if ( self::has_conflicting_oid( (int) $user->ID, $oid ) ) {
+						/**
+						 * Fires when linking by email is refused because the
+						 * WordPress user is already linked to another Entra
+						 * identity.
+						 *
+						 * @param int   $user_id WordPress user ID.
+						 * @param array $claims  Decoded identity claims.
+						 */
+						do_action( 'sfme_email_link_refused', (int) $user->ID, $claims );
+
+						return new \WP_Error(
+							'sfme_link_conflict',
+							esc_html__(
+								'This WordPress account is already linked to a different Microsoft identity. Please contact your site administrator.',
+								'sso-for-microsoft-entra'
+							)
+						);
+					}
+
 					$user_id = $user->ID;
 
 					/**
@@ -204,11 +227,25 @@ class User_Handler {
 	// -------------------------------------------------------------------------
 
 	/**
+	 * Whether a WordPress user is already linked to a different Entra identity.
+	 *
+	 * @param int    $user_id WordPress user ID matched by email.
+	 * @param string $oid     Object ID of the identity that is signing in.
+	 * @return bool True when a different object ID is stored for the user.
+	 */
+	private static function has_conflicting_oid( int $user_id, string $oid ): bool {
+		$stored = (string) User_Meta::get( $user_id, User_Meta::ENTRA_OID );
+
+		return '' !== $stored && $stored !== $oid;
+	}
+
+	/**
 	 * Determine whether email-based account linking is allowed.
 	 *
 	 * Email linking is allowed when:
 	 *  - The `sfme_allow_email_linking` filter returns true (default).
-	 *  - The IdP did not explicitly mark the email as unverified.
+	 *  - The IdP did not explicitly mark the email as unverified, through
+	 *    `email_verified` or Entra's `xms_edov` (email domain owner verified).
 	 *
 	 * @param array $claims Decoded identity claims.
 	 * @return bool
@@ -231,6 +268,12 @@ class User_Handler {
 
 		// If the IdP supplies an email_verified claim, honour it.
 		if ( isset( $claims['email_verified'] ) && ! $claims['email_verified'] ) {
+			return false;
+		}
+
+		// Entra's optional xms_edov claim says whether the email's domain owner
+		// was verified. It arrives as a boolean or as the string "true"/"false".
+		if ( isset( $claims['xms_edov'] ) && ! filter_var( $claims['xms_edov'], FILTER_VALIDATE_BOOLEAN ) ) {
 			return false;
 		}
 

@@ -102,6 +102,39 @@ class Test_User_Handler extends TestCase {
 	}
 
 	/**
+	 * Email linking is skipped when Entra says the email domain is unverified.
+	 *
+	 * @return void
+	 */
+	public function test_email_linking_skipped_when_domain_owner_unverified(): void {
+		$this->assertFalse( $this->call_is_email_linking_allowed( array( 'xms_edov' => false ) ) );
+		$this->assertFalse( $this->call_is_email_linking_allowed( array( 'xms_edov' => 'false' ) ) );
+		$this->assertTrue( $this->call_is_email_linking_allowed( array( 'xms_edov' => true ) ) );
+		$this->assertTrue( $this->call_is_email_linking_allowed( array( 'xms_edov' => 'true' ) ) );
+	}
+
+	/**
+	 * A user linked to another object ID is a conflict; an unlinked user or
+	 * the same object ID is not.
+	 *
+	 * @return void
+	 */
+	public function test_conflicting_oid_detection(): void {
+		$GLOBALS['_sfme_user_meta'] = array(
+			7 => array( \SFME\User\User_Meta::ENTRA_OID => 'oid-original' ),
+		);
+
+		$method = new \ReflectionMethod( User_Handler::class, 'has_conflicting_oid' );
+		$method->setAccessible( true );
+
+		$this->assertTrue( $method->invoke( null, 7, 'oid-attacker' ) );
+		$this->assertFalse( $method->invoke( null, 7, 'oid-original' ) );
+		$this->assertFalse( $method->invoke( null, 8, 'oid-attacker' ) );
+
+		$GLOBALS['_sfme_user_meta'] = array();
+	}
+
+	/**
 	 * Call the private is_email_linking_allowed() helper via reflection.
 	 *
 	 * @param array $claims Decoded identity claims.
