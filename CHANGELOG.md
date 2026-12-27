@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- The callback now logs and shows the real error code (for example `jwt_expired`, `state_invalid`, `pkce_verifier_missing`) instead of the generic `oidc_callback_failed`, so intermittent failures can be diagnosed from the error log (#32).
+- Every error code the callback can return now has its own message in the error log and on the login page.
+- `/sso/logout` without a valid nonce now leads to the WordPress logout confirmation screen instead of rendering an unrelated page.
+- The Allow Local Login description no longer says the fallback is limited to administrators.
+
 ## 2.8.0 (2026-12-25)
 
 ### Added
