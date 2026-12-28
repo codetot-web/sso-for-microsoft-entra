@@ -15,11 +15,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # WordPress.org looks for tags/<Stable tag>, and Stable tag has no "v"
+      # prefix. Releases are tagged vX.Y.Z on GitHub, so the prefix is dropped
+      # here. A manual run has no release tag and uses Stable tag itself.
+      - name: Resolve version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          stable="$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | tr -d '\r')"
+          version="${RELEASE_TAG#v}"
+          version="${version:-$stable}"
+
+          if [ -z "$version" ] || [ "$version" != "$stable" ]; then
+            echo "::error::Version '$version' does not match Stable tag '$stable' in readme.txt."
+            exit 1
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Pinned to a commit because this step receives the SVN credentials.
       - name: Deploy plugin to WordPress.org
-        uses: 10up/action-wordpress-plugin-deploy@stable
+        uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SLUG: sso-for-microsoft-entra
           ASSETS_DIR: .wordpress-org
-          VERSION: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.version.outputs.version }}
