@@ -71,7 +71,7 @@ Any failure is written to the error log and the browser is sent to `wp-login.php
 `User_Handler::find_or_create()` works in this order:
 
 1. Look up the Entra object ID (`oid`) in user meta.
-2. Otherwise match an existing WordPress user by email, using the `email` claim or a `preferred_username` that is an email address. Controlled by the `sfme_allow_email_linking` filter.
+2. Otherwise match an existing WordPress user by email, using the `email` claim or a `preferred_username` that is an email address. Controlled by the `sfme_allow_email_linking` filter. The match is refused when the account is already linked to another object ID (`sfme_link_conflict`), or when it can manage the site or its users and **Link Administrators by Email** is off (`sfme_link_privileged`).
 3. Otherwise create a user with the Subscriber role, if Auto-Create Users is on.
 4. Otherwise fail with `sfme_user_not_found`.
 

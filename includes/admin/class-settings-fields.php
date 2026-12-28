@@ -107,6 +107,12 @@ class Settings_Fields {
 				'type'        => 'checkbox',
 				'description' => __( 'Automatically create a WordPress account for users who authenticate successfully but do not yet have an account. New users are assigned the Subscriber role. Administrators can promote users to other roles manually.', 'sso-for-microsoft-entra' ),
 			),
+			array(
+				'id'          => \SFME\Plugin::OPTION_LINK_PRIVILEGED,
+				'label'       => __( 'Link Administrators by Email', 'sso-for-microsoft-entra' ),
+				'type'        => 'checkbox',
+				'description' => __( 'Let existing accounts that can manage the site or its users be matched to a Microsoft identity by email address on their first SSO login. Leave this off unless you trust every mailbox in the tenant; tick it while administrators sign in with Microsoft for the first time, then untick it.', 'sso-for-microsoft-entra' ),
+			),
 		);
 	}
 

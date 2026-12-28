@@ -5,7 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.8.1 (2026-12-28)
+
+### Security
+
+- An existing WordPress account is no longer re-linked by email when it already belongs to a different Microsoft identity.
+- Accounts that can manage the site or its users (`manage_options`, `edit_users`, `promote_users`, `create_users`, and super admins) are no longer linked to a Microsoft identity by email unless the new **Link Administrators by Email** setting is ticked. Accounts that are already linked keep working.
+- Email linking is skipped when Entra's `xms_edov` claim reports that the email domain is not verified.
+
+### Added
+
+- **Link Administrators by Email** setting, the `sfme_allow_privileged_email_linking` filter and the `sfme_email_link_refused` action.
 
 ### Fixed
 

@@ -4,7 +4,7 @@ Tags: sso, microsoft, entra, azure, single-sign-on
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 2.8.0
+Stable tag: 2.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,15 @@ Yes. Encrypted using libsodium (XSalsa20-Poly1305) or AES-256-GCM with a key der
 2. **Login page** — Microsoft sign-in button on the WordPress login form.
 
 == Changelog ==
+
+= 2.8.1 =
+* **Security:** An existing WordPress account is no longer re-linked by email when it already belongs to a different Microsoft identity.
+* **Security:** Accounts that can manage the site or its users are no longer linked to a Microsoft identity by email unless the new "Link Administrators by Email" setting is ticked. Accounts that are already linked keep working.
+* **Security:** Email linking is skipped when Microsoft Entra reports that the email domain is not verified.
+* **Added:** "Link Administrators by Email" setting, the `sfme_allow_privileged_email_linking` filter and the `sfme_email_link_refused` action.
+* **Fixed:** The error log and the login page show the real error code (for example `jwt_expired`, `state_invalid`) instead of a generic callback failure, and every code has its own message.
+* **Fixed:** `/sso/logout` without a valid nonce leads to the WordPress logout confirmation screen.
+* **Fixed:** The Allow Local Login description no longer says the fallback is limited to administrators.
 
 = 2.8.0 =
 * **Fixed:** Force SSO now works. The redirect was never hooked, so the setting had no effect. Logging out, password-protected posts and SSO error pages are not redirected.
@@ -203,6 +212,9 @@ Yes. Encrypted using libsodium (XSalsa20-Poly1305) or AES-256-GCM with a key der
 * OpenID Connect with PKCE, SAML 2.0, user provisioning, role mapping, rate limiting.
 
 == Upgrade Notices ==
+
+= 2.8.1 =
+Security release. Administrators who have never signed in with Microsoft are no longer linked by email automatically: tick "Link Administrators by Email" under User Provisioning, let them sign in once, then untick it. Accounts already linked are not affected, and wp-login.php?local=1 keeps working.
 
 = 2.8.0 =
 Force SSO takes effect for the first time. If it is ticked, wp-login.php will redirect to Microsoft after updating. Allow Local Login is switched on once for those sites; the local form stays available at wp-login.php?local=1.

@@ -46,6 +46,46 @@ class User_Handler {
 			if ( $email && self::is_email_linking_allowed( $claims ) ) {
 				$user = get_user_by( 'email', $email );
 				if ( $user instanceof \WP_User ) {
+					// An account that already belongs to another Entra identity
+					// is never re-linked by email: the email claim is mutable,
+					// the object ID is not.
+					if ( self::has_conflicting_oid( (int) $user->ID, $oid ) ) {
+						/**
+						 * Fires when linking by email is refused because the
+						 * WordPress user is already linked to another Entra
+						 * identity.
+						 *
+						 * @param int   $user_id WordPress user ID.
+						 * @param array $claims  Decoded identity claims.
+						 */
+						do_action( 'sfme_email_link_refused', (int) $user->ID, $claims );
+
+						return new \WP_Error(
+							'sfme_link_conflict',
+							esc_html__(
+								'This WordPress account is already linked to a different Microsoft identity. Please contact your site administrator.',
+								'sso-for-microsoft-entra'
+							)
+						);
+					}
+
+					// Accounts that can manage the site are not linked by email
+					// unless the site owner has opted in: a matching email is
+					// not proof of identity, and these accounts have the most
+					// to lose.
+					if ( self::is_privileged_user( $user ) && ! self::is_privileged_linking_allowed( (int) $user->ID, $claims ) ) {
+						/** This action is documented in includes/user/class-user-handler.php */
+						do_action( 'sfme_email_link_refused', (int) $user->ID, $claims );
+
+						return new \WP_Error(
+							'sfme_link_privileged',
+							esc_html__(
+								'This WordPress account can manage the site, so it is not linked to a Microsoft identity by email automatically. Please contact your site administrator.',
+								'sso-for-microsoft-entra'
+							)
+						);
+					}
+
 					$user_id = $user->ID;
 
 					/**
@@ -204,11 +244,73 @@ class User_Handler {
 	// -------------------------------------------------------------------------
 
 	/**
+	 * Capabilities that mark an account as able to manage the site or its users.
+	 */
+	const PRIVILEGED_CAPABILITIES = array( 'manage_options', 'edit_users', 'promote_users', 'create_users' );
+
+	/**
+	 * Whether a user can manage the site or other users.
+	 *
+	 * @param \WP_User $user User matched by email.
+	 * @return bool
+	 */
+	private static function is_privileged_user( \WP_User $user ): bool {
+		if ( is_multisite() && is_super_admin( (int) $user->ID ) ) {
+			return true;
+		}
+
+		foreach ( self::PRIVILEGED_CAPABILITIES as $capability ) {
+			if ( user_can( $user, $capability ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a privileged account may be linked by email.
+	 *
+	 * Off unless the "Link Administrators by Email" setting is ticked.
+	 *
+	 * @param int   $user_id WordPress user ID matched by email.
+	 * @param array $claims  Decoded identity claims.
+	 * @return bool
+	 */
+	private static function is_privileged_linking_allowed( int $user_id, array $claims ): bool {
+		$allowed = (bool) get_option( \SFME\Plugin::OPTION_LINK_PRIVILEGED, false );
+
+		/**
+		 * Filters whether an account that can manage the site or its users may
+		 * be linked to an Entra identity by matching email addresses.
+		 *
+		 * @param bool  $allowed Value of the "Link Administrators by Email" setting. Default false.
+		 * @param int   $user_id WordPress user ID matched by email.
+		 * @param array $claims  Decoded identity claims.
+		 */
+		return (bool) apply_filters( 'sfme_allow_privileged_email_linking', $allowed, $user_id, $claims );
+	}
+
+	/**
+	 * Whether a WordPress user is already linked to a different Entra identity.
+	 *
+	 * @param int    $user_id WordPress user ID matched by email.
+	 * @param string $oid     Object ID of the identity that is signing in.
+	 * @return bool True when a different object ID is stored for the user.
+	 */
+	private static function has_conflicting_oid( int $user_id, string $oid ): bool {
+		$stored = (string) User_Meta::get( $user_id, User_Meta::ENTRA_OID );
+
+		return '' !== $stored && $stored !== $oid;
+	}
+
+	/**
 	 * Determine whether email-based account linking is allowed.
 	 *
 	 * Email linking is allowed when:
 	 *  - The `sfme_allow_email_linking` filter returns true (default).
-	 *  - The IdP did not explicitly mark the email as unverified.
+	 *  - The IdP did not explicitly mark the email as unverified, through
+	 *    `email_verified` or Entra's `xms_edov` (email domain owner verified).
 	 *
 	 * @param array $claims Decoded identity claims.
 	 * @return bool
@@ -231,6 +333,12 @@ class User_Handler {
 
 		// If the IdP supplies an email_verified claim, honour it.
 		if ( isset( $claims['email_verified'] ) && ! $claims['email_verified'] ) {
+			return false;
+		}
+
+		// Entra's optional xms_edov claim says whether the email's domain owner
+		// was verified. It arrives as a boolean or as the string "true"/"false".
+		if ( isset( $claims['xms_edov'] ) && ! filter_var( $claims['xms_edov'], FILTER_VALIDATE_BOOLEAN ) ) {
 			return false;
 		}
 
